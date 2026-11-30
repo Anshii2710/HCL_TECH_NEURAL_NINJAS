@@ -17,11 +17,12 @@ from modules.visualizations import generate_all_charts
 from modules.year_validator import extract_financial_year, validate_same_financial_year
 
 
-st.set_page_config(
-    page_title="Annual Report Comparison System",
-    page_icon="📊",
-    layout="wide",
-)
+if __name__ == "__main__":
+    st.set_page_config(
+        page_title="Annual Report Comparison System",
+        page_icon="📊",
+        layout="wide",
+    )
 
 
 @st.cache_resource(show_spinner="Loading Sentence Transformer classification model...")

@@ -16,11 +16,12 @@ from qa.config import CACHE_SIMILARITY_THRESHOLD, DATA_DIR, NOT_FOUND_MESSAGE
 from qa.pipeline import answer_question, get_cache
 
 
-st.set_page_config(
-    page_title="Annual Report QA Dashboard",
-    page_icon="🔍",
-    layout="wide",
-)
+if __name__ == "__main__":
+    st.set_page_config(
+        page_title="Annual Report QA Dashboard",
+        page_icon="🔍",
+        layout="wide",
+    )
 
 
 def _load_index_metadata() -> tuple[int, list[str], list[str]]:
