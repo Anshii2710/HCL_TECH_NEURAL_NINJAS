@@ -1,0 +1,9 @@
+# Annual report comparison dashboard
+
+This prototype validates three PDFs, extracts consolidated revenue from operations for a comparison chart, and searches the selected reports with BM25, Chroma and an optional cross encoder. A local Qwen 2.5 0.5B Instruct model attempts to select a verbatim passage that answers the question. Its quote must match a retrieved passage and the citation is taken from stored page metadata. This confirms the text exists, not that it answers the question; always check relevance, figures, company and source page. When no matching quote is selected the app reports that it was not found in the retrieved passages, which is not proof of absence from the complete reports.
+
+Install Python dependencies with `pip install -r requirements.txt`, then run `streamlit run app.py`. Upload the three PDFs, confirm the company names and fiscal period, and click **Build report index**. The first run downloads the embedding and cross encoder models if they are not cached. Report indexes are stored in an OS temporary directory and are isolated per build; delete those folders when no longer needed.
+
+The first question also downloads `Qwen/Qwen2.5-0.5B-Instruct` (Apache-2.0) unless `LOCAL_QA_MODEL` points to a downloaded compatible model folder. This model runs locally with Transformers and PyTorch, without a paid API. Downloading weights requires internet access and CPU inference can be slow. When model loading fails, the app displays an error and still shows retrieved passages.
+
+Select **Extract and compare revenue**. The app looks for an unambiguous two-year consolidated profit and loss statement with values in crores, and displays the source report, PDF page and extracted row for each company. It will not draw a chart if a report cannot be parsed confidently. Check the cited PDF pages and confirm the currency and accounting basis before using the comparison; report layouts and extraction errors can still mislead the parser.
