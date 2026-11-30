@@ -57,3 +57,103 @@ def reranked_retrieve(query, top_k=10, rerank_candidates=30, **kwargs):
         from .reranker import CrossEncoderReranker
         _reranker = CrossEncoderReranker()
     return _reranker.rerank(query, candidates, top_k=top_k)
+
+
+_embedder = None
+_cache = None
+
+
+def get_embedder():
+    global _embedder
+    if _embedder is None:
+        _embedder = Embedder()
+    return _embedder
+
+
+def get_cache():
+    global _cache
+    if _cache is None:
+        from .cache import SemanticCache
+        _cache = SemanticCache()
+    return _cache
+
+
+def answer_question(
+    query,
+    top_k=5,
+    rerank_candidates=20,
+    company_name=None,
+    fiscal_year=None,
+    provider=None,
+    model=None,
+    cache_threshold=None,
+    use_cache=True,
+    cache=None,
+    embedder=None,
+    generator=None,
+):
+    """Full QA pipeline: Semantic Cache -> Hybrid+Rerank -> LLM -> Citation Validation -> Cache Store."""
+    from .citation_validator import validate_citations
+    from .config import NOT_FOUND_MESSAGE
+    from .llm import AnswerGenerator
+
+    if not query or not query.strip():
+        raise ValueError("query cannot be empty")
+
+    active_cache = cache if cache is not None else (get_cache() if use_cache else None)
+    query_embedding = None
+    if active_cache is not None:
+        active_embedder = embedder or get_embedder()
+        query_embedding = active_embedder.encode([query])[0]
+        cached = active_cache.lookup(
+            query_embedding,
+            company_name=company_name,
+            fiscal_year=fiscal_year,
+            threshold=cache_threshold,
+        )
+        if cached is not None:
+            return cached
+
+    chunks = reranked_retrieve(
+        query,
+        top_k=top_k,
+        rerank_candidates=max(rerank_candidates, top_k),
+        company_name=company_name,
+        fiscal_year=fiscal_year,
+    )
+    if not chunks:
+        return {
+            "query": query,
+            "found": False,
+            "status": "not_found",
+            "answer": NOT_FOUND_MESSAGE,
+            "citations": [],
+            "rejected_citations": [],
+            "validation_passed": False,
+            "evidence_chunks": [],
+            "cache_hit": False,
+            "cache_backend": active_cache.backend if active_cache is not None else "disabled",
+        }
+
+    active_generator = generator or AnswerGenerator(provider=provider, model=model)
+    llm_result = active_generator.generate(query, chunks)
+    validated = validate_citations(llm_result, chunks)
+
+    result = {
+        "query": query,
+        **validated,
+        "evidence_chunks": chunks,
+        "cache_hit": False,
+        "cache_backend": active_cache.backend if active_cache is not None else "disabled",
+    }
+
+    if active_cache is not None and query_embedding is not None and result["found"]:
+        active_cache.store(
+            query=query,
+            query_embedding=query_embedding,
+            response=result,
+            company_name=company_name,
+            fiscal_year=fiscal_year,
+        )
+
+    return result

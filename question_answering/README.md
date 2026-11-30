@@ -5,13 +5,24 @@ Page-aware PDF extraction, local MiniLM embeddings, Chroma semantic retrieval, B
 **Current status:** Prototype. The Chroma persistence test caused a native access violation on the original Windows environment, even though indexing and searching the three reports worked there. Retrieval quality and the complete test suite require further validation.
 
 ```mermaid
-flowchart LR
- PDF --> Extract --> Clean --> Chunk
- Chunk --> Embeddings --> Chroma
- Chunk --> BM25
- Chroma --> RRF
- BM25 --> RRF
- RRF --> CrossEncoder --> RankedChunks
+flowchart TD
+    UI[Streamlit Dashboard] --> Q[User Question]
+    Q --> Cache{Semantic Cache - Redis}
+    Cache -->|Data Present| UI
+    Cache -->|Data Absent| Emb[Embedding Model: all-MiniLM-L6-v2]
+    Emb --> QEmb[Question Embedding]
+    QEmb --> Chroma[ChromaDB Semantic Search]
+    Q --> BM25[BM25 Keyword Search]
+    Chroma --> RRF[RRF]
+    BM25 --> RRF
+    RRF --> Rerank[Cross-Encoder Reranking]
+    Rerank --> LLM[LLM Answer Generation]
+    LLM -->|No / Insufficient| NotFound[Not Found]
+    LLM -->|Yes| Cite[Citation Validation: Page, Company, Year]
+    Cite -->|Invalid| NotFound
+    Cite -->|Valid| Store[Store Result in Cache]
+    Store --> UI
+    NotFound --> UI
 ```
 
 ## Setup
@@ -25,6 +36,8 @@ python main.py ingest --manifest manifest.json
 python main.py search "employee attrition rate" --top-k 10
 python main.py search "employee attrition rate" --top-k 10 --rerank --rerank-candidates 30
 python main.py search "revenue" --company "Infosys" --year "2025-26"
+python main.py ask "What was the employee attrition rate?" --company "Infosys" --year "2025-26"
+streamlit run app.py
 python -m pytest -q
 ```
 
